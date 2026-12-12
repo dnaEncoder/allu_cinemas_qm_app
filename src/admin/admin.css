@@ -1,0 +1,127 @@
+/* Admin back office: plain CSS that Tailwind utilities can't express cleanly.
+   Loaded with the lazy /admin chunk only. No hex here: tokens come from index.css. */
+
+/* ---------- Figures (§5.2): Inter, never Fraunces; proportional at display size ---------- */
+.adm-figure {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  font-size: 1.75rem;
+  line-height: 2rem;
+  letter-spacing: -0.005em;
+  font-variant-numeric: proportional-nums;
+}
+.adm-figure-hero {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  font-size: 3rem;
+  line-height: 3.25rem;
+  letter-spacing: -0.01em;
+  font-variant-numeric: proportional-nums;
+}
+.adm-figure-sm {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  letter-spacing: -0.005em;
+  font-variant-numeric: proportional-nums;
+}
+
+/* ---------- Density (§5.1): one attribute on the admin root switches both sets ---------- */
+.adm-root,
+.adm-root[data-density="comfortable"] {
+  --adm-card-pad: 1.25rem; /* 20 */
+  --adm-gap: 1.5rem; /* 24 */
+  --adm-row-h: 2.75rem; /* 44 */
+  --adm-control-h: 2.25rem; /* 36 */
+  --adm-sidebar-w: 14.5rem; /* 232 */
+  --adm-rail-w: 4rem; /* 64 */
+  --adm-topbar-h: 3.5rem; /* 56 */
+  --adm-filterbar-h: 3rem; /* 48 */
+}
+.adm-root[data-density="compact"] {
+  --adm-card-pad: 1rem;
+  --adm-gap: 1rem;
+  --adm-row-h: 2.25rem;
+}
+@media (max-width: 1439px) {
+  .adm-root {
+    --adm-gap: 1rem;
+  }
+}
+
+/* ---------- Plot well (§5.6 rule 1) ----------
+   Lobby: the well is the white card itself. Auditorium: a navy-950 well inside the navy-900 card. */
+.adm-plot-well {
+  background-color: var(--viz-surface);
+  border-radius: var(--radius-xs);
+}
+[data-theme="auditorium"] .adm-plot-well {
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+/* Charts are focusable for keyboard reading; a mouse click focuses them too, so the ring shows for
+   keyboard focus only. */
+.adm-plot-well svg:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Chart text: ticks and labels use text tokens, tabular on axes. */
+.adm-chart text {
+  font-family: var(--font-sans);
+}
+.adm-chart .adm-tick {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  fill: var(--fg-2);
+}
+.adm-chart .adm-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  fill: var(--fg);
+}
+
+/* Data transitions (180 ms, no entrance animation); reduced motion disables them. */
+.adm-anim {
+  transition:
+    d var(--dur-quick) var(--ease-standard),
+    x var(--dur-quick) var(--ease-standard),
+    y var(--dur-quick) var(--ease-standard),
+    width var(--dur-quick) var(--ease-standard),
+    height var(--dur-quick) var(--ease-standard),
+    opacity var(--dur-quick) var(--ease-standard),
+    cx var(--dur-quick) var(--ease-standard),
+    cy var(--dur-quick) var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-anim {
+    transition: none !important;
+  }
+}
+
+/* Refilter: hold the previous render at 60% while the deferred value catches up (§2.3). */
+.adm-stale {
+  opacity: 0.6;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+.adm-fresh {
+  opacity: 1;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+/* Quiet scrollbars inside the admin (main area, tables, drawers). */
+.adm-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--tonal-strong) transparent;
+}
+.adm-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.adm-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--tonal-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}

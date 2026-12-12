@@ -1,7 +1,26 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/fraunces/full.css";
 
+/* ==========================================================================
+   CineFlow · "House Lights" design tokens
+   --------------------------------------------------------------------------
+   1. Raw palette (fixed hex values; the ONLY place hex is allowed)
+   2. Semantic roles per theme: :root = Lobby (light),
+      [data-theme="auditorium"] = Auditorium (dark)
+   3. Tailwind exposure via @theme inline (classes flip with the theme)
+   4. Type scale utilities, motion, elevation, base styles
+   See docs/BUILD_CONTRACT.md for usage rules.
+   ========================================================================== */
+
+/* ---------- 1. Raw palette (static) ---------- */
 @theme {
-  /* Brand colours */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+
+  /* Brand */
   --color-navy-950: #03143a;
   --color-navy-900: #06265e;
   --color-navy-800: #0b3475;
@@ -11,113 +30,615 @@
   --color-ivory-50: #fffdf8;
   --color-ivory-100: #fbf4e9;
 
-  /* Neutral colours */
+  /* Neutrals (raw; prefer the semantic fg / hairline / surface roles) */
   --color-ink: #071b4c;
-  --color-text-secondary: #5f6a82;
-  --color-text-tertiary: #8a93a5;
-  --color-border: #e8ded0;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f7f3ed;
+  --color-ink-2: #5f6a82;
+  --color-ink-3: #8a93a5;
+  --color-sand: #e8ded0;
+  --color-paper: #ffffff;
+  --color-paper-muted: #f7f3ed;
 
-  /* Semantic colours */
-  --color-success: #178344;
-  --color-warning: #c38316;
-  --color-danger: #c63a3a;
-  --color-info: #1e63b5;
-  --color-disabled: #b7bdc8;
+  /* Semantic hues (raw) */
+  --color-success-500: #178344;
+  --color-warning-500: #c38316;
+  --color-danger-500: #c63a3a;
+  --color-info-500: #1e63b5;
+  --color-disabled-500: #b7bdc8;
 
   /* Fonts */
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Fraunces Variable", Fraunces, Georgia, "Times New Roman", serif;
 
-  /* Radius */
-  --radius-card: 18px;
-  --radius-hero: 24px;
-  --radius-input: 14px;
-  --radius-btn: 16px;
-  --radius-chip: 999px;
-  --radius-modal: 22px;
+  /* Radius (§4.3) */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
 
-  /* Shadows */
-  --shadow-sm: 0 6px 18px rgba(40, 31, 18, 0.08);
-  --shadow-md: 0 12px 32px rgba(40, 31, 18, 0.12);
-  --shadow-lg: 0 24px 60px rgba(8, 18, 48, 0.22);
+  /* Easing (§4.5) */
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Keyframe animations */
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pulse-ring: pulse-ring 2s var(--ease-standard) infinite;
+  --animate-breathe: breathe 1.8s ease-in-out infinite;
+  --animate-halo: halo 2s var(--ease-standard) infinite;
+  --animate-dot: dot-pulse 1s ease-in-out infinite;
+  /* Loading fallbacks: invisible for 300ms so fast (prefetched) loads never flash a skeleton. */
+  --animate-fade-in-late: fade-in var(--dur-standard) var(--ease-standard) 300ms both;
+
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(0.9); opacity: 0.55; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+  @keyframes halo {
+    0% { transform: scale(1); opacity: 0.7; }
+    100% { transform: scale(1.06, 1.12); opacity: 0; }
+  }
+  @keyframes breathe {
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-soft); }
+    50% { box-shadow: 0 0 0 6px var(--accent-soft); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes dot-pulse {
+    0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
 }
 
+/* ---------- 2. Semantic roles ---------- */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --backdrop: var(--color-ivory-100);          /* desktop area around the phone frame */
+  --bg: var(--color-ivory-50);                 /* app background (60%) */
+  --bg-grouped: var(--color-ivory-100);        /* grouped section background */
+  --surface: var(--color-paper);               /* cards */
+  --surface-raised: var(--color-paper);        /* sheets, popovers */
+  --surface-muted: var(--color-paper-muted);   /* insets, image wells, skeletons */
+  --chrome: rgb(255 255 255 / 0.85);           /* blurred tab bar / nav bar (85% surface) */
+  --scrim: rgb(3 20 58 / 0.4);                 /* navy-950 @ 40% */
+
+  /* Text & lines */
+  --fg: var(--color-ink);
+  --fg-2: var(--color-ink-2);
+  --fg-3: var(--color-ink-3);
+  --hairline: var(--color-sand);
+  --highlight: var(--color-navy-900);          /* emphasised numbers: navy on light, gold-300 on dark */
+
+  /* Actions */
+  --primary: var(--color-navy-900);
+  --primary-pressed: var(--color-navy-950);
+  --on-primary: var(--color-ivory-50);
+  --accent: var(--color-gold-500);
+  --accent-pressed: var(--color-gold-600);
+  --on-accent: var(--color-navy-950);
+  --accent-soft: rgb(217 164 65 / 0.14);       /* gold-500 @ 14%: selected option fill */
+  --mark: var(--color-gold-600);               /* NON-TEXT gold marks: ticks, icons, dots, foil */
+  --tonal: rgb(6 38 94 / 0.08);                /* navy-900 @ 8% */
+  --tonal-strong: rgb(6 38 94 / 0.12);
+  --on-tonal: var(--color-ink);
+  --disabled: var(--color-disabled-500);
+  --on-disabled: var(--color-ink-2);
+  --focus: var(--color-gold-500);
+
+  /* Hero object (one navy slab per screen) */
+  --hero: var(--color-navy-950);
+  --on-hero: var(--color-ivory-50);
+  --on-hero-2: rgb(255 253 248 / 0.72);
+  --hero-accent: var(--color-gold-300);
+  --hero-hairline: rgb(199 141 40 / 0.3);      /* gold-600 @ 30% */
+
+  /* Semantic status */
+  --success: var(--color-success-500);
+  --success-soft: rgb(23 131 68 / 0.12);
+  --warning: var(--color-warning-500);         /* dot / icon only on light, never text */
+  --warning-soft: rgb(195 131 22 / 0.12);
+  --danger: var(--color-danger-500);
+  --danger-soft: rgb(198 58 58 / 0.1);
+  --info: var(--color-info-500);               /* informational banners only, never links */
+  --info-soft: rgb(30 99 181 / 0.1);
+
+  /* Elevation (§4.4), navy-tinted */
+  --elev-1: 0 1px 2px rgb(3 20 58 / 0.06), 0 4px 12px rgb(3 20 58 / 0.06);
+  --elev-2: 0 8px 24px rgb(3 20 58 / 0.14), 0 2px 6px rgb(3 20 58 / 0.08);
+
+  /* Frame */
+  --frame-ring: var(--color-navy-950);
+
+  /* Motion (§4.5) */
+  --dur-instant: 100ms;
+  --dur-quick: 180ms;
+  --dur-standard: 280ms;
+  --dur-emphasis: 420ms;
+  --dur-celebrate: 800ms;
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layout: set by the shell; height of docked chrome at the bottom */
+  --chrome-bottom: 0px;
+}
+
+[data-theme="auditorium"] {
+  color-scheme: dark;
+
+  --backdrop: var(--color-navy-950);
+  --bg: var(--color-navy-950);
+  --bg-grouped: var(--color-navy-950);
+  --surface: var(--color-navy-900);
+  --surface-raised: var(--color-navy-800);
+  --surface-muted: rgb(255 253 248 / 0.06);
+  --chrome: rgb(11 52 117 / 0.85);             /* navy-800 @ 85% */
+  --scrim: rgb(3 20 58 / 0.72);             /* navy-950 @ 72% */
+
+  --fg: var(--color-ivory-50);
+  --fg-2: rgb(255 253 248 / 0.72);
+  --fg-3: rgb(255 253 248 / 0.52);
+  --hairline: rgb(255 253 248 / 0.1);
+  --highlight: var(--color-gold-300);
+
+  --primary: var(--color-gold-500);
+  --primary-pressed: var(--color-gold-600);
+  --on-primary: var(--color-navy-950);
+  --accent: var(--color-gold-500);
+  --accent-pressed: var(--color-gold-600);
+  --on-accent: var(--color-navy-950);
+  --accent-soft: rgb(217 164 65 / 0.16);
+  --mark: var(--color-gold-300);
+  --tonal: rgb(255 253 248 / 0.08);
+  --tonal-strong: rgb(255 253 248 / 0.12);
+  --on-tonal: var(--color-ivory-50);
+  --disabled: rgb(255 253 248 / 0.12);
+  --on-disabled: rgb(255 253 248 / 0.52);
+  --focus: var(--color-gold-300);
+
+  --hero: var(--color-navy-900);
+  --on-hero: var(--color-ivory-50);
+  --on-hero-2: rgb(255 253 248 / 0.72);
+  --hero-accent: var(--color-gold-300);
+  --hero-hairline: rgb(199 141 40 / 0.4);
+
+  /* Semantic text on dark: the same hues lifted toward ivory for contrast */
+  --success: color-mix(in oklab, var(--color-success-500) 55%, var(--color-ivory-50));
+  --success-soft: rgb(23 131 68 / 0.22);
+  --warning: var(--color-gold-300);
+  --warning-soft: rgb(195 131 22 / 0.2);
+  --danger: color-mix(in oklab, var(--color-danger-500) 60%, var(--color-ivory-50));
+  --danger-soft: rgb(198 58 58 / 0.2);
+  --info: color-mix(in oklab, var(--color-info-500) 55%, var(--color-ivory-50));
+  --info-soft: rgb(30 99 181 / 0.22);
+
+  /* No shadows in the dark: elevation = lighter surface + hairline */
+  --elev-1: 0 0 #0000;
+  --elev-2: 0 0 #0000;
+
+  --frame-ring: var(--color-navy-800);
+}
+
+/* ---------- 3. Tailwind exposure (theme-aware) ---------- */
+@theme inline {
+  --color-backdrop: var(--backdrop);
+  --color-bg: var(--bg);
+  --color-bg-grouped: var(--bg-grouped);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-muted: var(--surface-muted);
+  --color-chrome: var(--chrome);
+  --color-scrim: var(--scrim);
+
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-hairline: var(--hairline);
+  --color-highlight: var(--highlight);
+
+  --color-primary: var(--primary);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-mark: var(--mark);
+  --color-tonal: var(--tonal);
+  --color-tonal-strong: var(--tonal-strong);
+  --color-on-tonal: var(--on-tonal);
+  --color-disabled: var(--disabled);
+  --color-on-disabled: var(--on-disabled);
+  --color-focus: var(--focus);
+
+  --color-hero: var(--hero);
+  --color-on-hero: var(--on-hero);
+  --color-on-hero-2: var(--on-hero-2);
+  --color-hero-accent: var(--hero-accent);
+  --color-hero-hairline: var(--hero-hairline);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --shadow-raised: var(--elev-1);
+  --shadow-float: var(--elev-2);
+}
+
+/* ---------- 4. Type scale (§4.2) ---------- */
+/* Each utility bakes in family, size, line-height, weight and tracking. */
+@utility text-display {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  line-height: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+  font-optical-sizing: auto;
+}
+/* Order token on the full ticket (§4.7: display 56, Fraunces). Ticket hero only. */
+@utility text-token {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  line-height: 3.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+  font-optical-sizing: auto;
+}
+@utility text-title-1 {
+  font-family: var(--font-display);
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+  font-optical-sizing: auto;
+}
+@utility text-title-2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variation-settings: "SOFT" 0, "WONK" 0;
+  font-optical-sizing: auto;
+}
+@utility text-title-3 {
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+@utility text-headline {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+@utility text-body {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@utility text-label {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+@utility text-caption {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+/* 11px: ONLY for uppercase overlines and the tab bar label */
+@utility text-overline {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+@utility text-tab {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+/* Product name on cards: headline weight at 15/20 */
+@utility text-card-title {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+/* Prices: Inter 650 + tabular figures. Combine with a size utility. */
+@utility price {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Helpers ---------- */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@utility glass {
+  background-color: var(--chrome);
+  backdrop-filter: saturate(1.6) blur(20px);
+  -webkit-backdrop-filter: saturate(1.6) blur(20px);
+}
+@utility skeleton {
+  background-color: var(--surface-muted);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--tonal) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+@utility image-well-fallback {
+  background-color: var(--accent-soft);
+  background-image:
+    radial-gradient(120% 90% at 50% 35%, rgb(242 200 109 / 0.35), transparent 60%),
+    radial-gradient(80% 60% at 50% 100%, var(--tonal), transparent 70%);
+}
+/* Ticket perforation notches (horizontal perforation, notches left/right) */
+@utility ticket-notch-y {
+  --notch: 12px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--notch-y, 70%), transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--notch-y, 70%), transparent 98%, black) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--notch-y, 70%), transparent 98%, black) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--notch-y, 70%), transparent 98%, black) right / 51% 100% no-repeat;
+}
+/* Compact ticket: vertical perforation, notches top/bottom */
+@utility ticket-notch-x {
+  --notch: 7px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--notch-x, 75%) 0, transparent 98%, black) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--notch-x, 75%) 100%, transparent 98%, black) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--notch-x, 75%) 0, transparent 98%, black) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--notch-x, 75%) 100%, transparent 98%, black) bottom / 100% 51% no-repeat;
+}
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ---------- Base ---------- */
 @layer base {
   html,
   body {
-    background: var(--color-navy-950);
+    background-color: var(--bg);
+  }
+
+  @media (min-width: 640px) {
+    html,
+    body {
+      background-color: var(--backdrop);
+    }
+  }
+
+  html {
+    transition: background-color var(--dur-standard) var(--ease-standard);
   }
 
   body {
     margin: 0;
     font-family: var(--font-sans);
-    color: var(--color-ink);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--fg);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss01";
   }
 
   * {
     -webkit-tap-highlight-color: transparent;
-    box-sizing: border-box;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-gold-500);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /* Vaul sheet content inherits the theme */
+  [data-vaul-drawer] {
+    color: var(--fg);
+  }
+
+  /* Reduced motion: movement becomes short opacity changes */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.001ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+      transition-property: opacity, color, background-color, border-color !important;
+      transition-duration: 120ms !important;
     }
   }
 }
 
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.sr-only-focusable:not(:focus):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-@keyframes screen-fade {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* ==========================================================================
+   Admin charts: --viz-* tokens (chart-only; never UI chrome)
+   --------------------------------------------------------------------------
+   User-approved 2026-12-11. Hue-locked navy (h≈260) and gold (h≈78) tints,
+   validated with the dataviz validate_palette.js (see BUILD_CONTRACT §5c):
+   slots 1–4 pass all-pairs on #ffffff (Lobby) and on the navy-950 plot well
+   (Auditorium). Slots 3–4 must only be drawn inside the plot well.
+   ========================================================================== */
+:root {
+  /* Categorical (fixed order: navy, gold, sky navy, bronze) */
+  --viz-1: #214f9b;
+  --viz-2: #c18a21;
+  --viz-3: #5788da;
+  --viz-4: #825b00;
+  --viz-other: color-mix(in oklab, var(--fg-3) 60%, transparent);
+  --viz-ghost: var(--fg-3);
+  /* Chrome: the plot well is the white card itself in Lobby */
+  --viz-surface: var(--color-white);
+  --viz-grid: var(--hairline);
+  --viz-axis: color-mix(in oklab, var(--fg) 32%, transparent);
+  /* Sequential A (navy): more = darker */
+  --viz-seq-a-1: #e9f0fd;
+  --viz-seq-a-2: #b9d2fc;
+  --viz-seq-a-3: #84b2fd;
+  --viz-seq-a-4: #608cd5;
+  --viz-seq-a-5: #3e68ad;
+  --viz-seq-a-6: #1d4587;
+  --viz-seq-a-7: #002362;
+  /* Sequential B (gold): CV heat only */
+  --viz-seq-b-1: #ffeccd;
+  --viz-seq-b-2: #fed081;
+  --viz-seq-b-3: #e9b452;
+  --viz-seq-b-4: #cf9a35;
+  --viz-seq-b-5: #ad7c0e;
+  --viz-seq-b-6: #886108;
+  --viz-seq-b-7: #664600;
+  /* Ordinal navy ramp (funnel stages, tiers): light → dark */
+  --viz-ord-1: #8eb8fe;
+  --viz-ord-2: #608cd5;
+  --viz-ord-3: #3862a7;
+  --viz-ord-4: #11397b;
+  --viz-ord-5: #001150;
+  /* Diverging: navy arm ↔ neutral (--surface-muted) ↔ gold arm; 1 = nearest the midpoint */
+  --viz-div-neg-1: #c9dafb;
+  --viz-div-neg-2: #7fa6e6;
+  --viz-div-neg-3: #2f5da8;
+  --viz-div-mid: var(--surface-muted);
+  --viz-div-pos-1: #f6dcaa;
+  --viz-div-pos-2: #dcab4f;
+  --viz-div-pos-3: #a77600;
 }
 
-@layer utilities {
-  .gradient-navy {
-    background: linear-gradient(135deg, #03143a 0%, #06265e 55%, #0b3475 100%);
-  }
+[data-theme="auditorium"] {
+  --viz-1: #6b9ef2;
+  --viz-2: #c78d28;
+  --viz-3: #3566b8;
+  --viz-4: #886108;
+  /* The plot well: navy-950 inside navy-900 cards (the screen is the darkest thing in the room) */
+  --viz-surface: var(--color-navy-950);
+  --viz-axis: color-mix(in oklab, var(--fg) 30%, transparent);
+  /* Sequential A (navy): more = lighter */
+  --viz-seq-a-1: #1d4587;
+  --viz-seq-a-2: #335ca0;
+  --viz-seq-a-3: #4974ba;
+  --viz-seq-a-4: #608cd5;
+  --viz-seq-a-5: #78a5ef;
+  --viz-seq-a-6: #a2c5ff;
+  --viz-seq-a-7: #d7e6fd;
+  /* Sequential B (gold): gold light on a dark floor */
+  --viz-seq-b-1: #513800;
+  --viz-seq-b-2: #6c4c02;
+  --viz-seq-b-3: #886108;
+  --viz-seq-b-4: #a77600;
+  --viz-seq-b-5: #c28e24;
+  --viz-seq-b-6: #dca744;
+  --viz-seq-b-7: #fac463;
+  --viz-ord-1: #3e68ad;
+  --viz-ord-2: #5a86ce;
+  --viz-ord-3: #78a5ef;
+  --viz-ord-4: #a2c5ff;
+  --viz-ord-5: #d7e6fd;
+  --viz-div-neg-1: #233f72;
+  --viz-div-neg-2: #3b68b3;
+  --viz-div-neg-3: #78a5ef;
+  --viz-div-pos-1: #4d3a12;
+  --viz-div-pos-2: #8a6514;
+  --viz-div-pos-3: #dca744;
+}
 
-  .gradient-gold {
-    background: linear-gradient(135deg, #f2c86d 0%, #d9a441 60%, #c78d28 100%);
-  }
-
-  .gradient-ivory {
-    background: linear-gradient(180deg, #fffdf8 0%, #fbf4e9 100%);
-  }
-
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .no-scrollbar {
-    scrollbar-width: none;
-  }
+@theme inline {
+  --color-viz-1: var(--viz-1);
+  --color-viz-2: var(--viz-2);
+  --color-viz-3: var(--viz-3);
+  --color-viz-4: var(--viz-4);
+  --color-viz-other: var(--viz-other);
+  --color-viz-ghost: var(--viz-ghost);
+  --color-viz-surface: var(--viz-surface);
+  --color-viz-grid: var(--viz-grid);
+  --color-viz-axis: var(--viz-axis);
+  --color-viz-seq-a-1: var(--viz-seq-a-1);
+  --color-viz-seq-a-2: var(--viz-seq-a-2);
+  --color-viz-seq-a-3: var(--viz-seq-a-3);
+  --color-viz-seq-a-4: var(--viz-seq-a-4);
+  --color-viz-seq-a-5: var(--viz-seq-a-5);
+  --color-viz-seq-a-6: var(--viz-seq-a-6);
+  --color-viz-seq-a-7: var(--viz-seq-a-7);
+  --color-viz-seq-b-1: var(--viz-seq-b-1);
+  --color-viz-seq-b-2: var(--viz-seq-b-2);
+  --color-viz-seq-b-3: var(--viz-seq-b-3);
+  --color-viz-seq-b-4: var(--viz-seq-b-4);
+  --color-viz-seq-b-5: var(--viz-seq-b-5);
+  --color-viz-seq-b-6: var(--viz-seq-b-6);
+  --color-viz-seq-b-7: var(--viz-seq-b-7);
+  --color-viz-ord-1: var(--viz-ord-1);
+  --color-viz-ord-2: var(--viz-ord-2);
+  --color-viz-ord-3: var(--viz-ord-3);
+  --color-viz-ord-4: var(--viz-ord-4);
+  --color-viz-ord-5: var(--viz-ord-5);
+  --color-viz-div-neg-1: var(--viz-div-neg-1);
+  --color-viz-div-neg-2: var(--viz-div-neg-2);
+  --color-viz-div-neg-3: var(--viz-div-neg-3);
+  --color-viz-div-mid: var(--viz-div-mid);
+  --color-viz-div-pos-1: var(--viz-div-pos-1);
+  --color-viz-div-pos-2: var(--viz-div-pos-2);
+  --color-viz-div-pos-3: var(--viz-div-pos-3);
 }

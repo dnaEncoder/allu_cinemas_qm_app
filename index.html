@@ -1,13 +1,43 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN" data-theme="lobby">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#03143A" />
     <title>CineFlow · Allu Cinemas</title>
+    <meta name="description" content="Order interval food from your seat at Allu Cinemas. Skip the queue, pick up at the counter or get it delivered to your seat, and earn points every order." />
+    <meta name="application-name" content="CineFlow" />
+    <!-- Lobby (light) by default; the pre-paint script and ThemeController switch it to Auditorium navy. -->
+    <meta name="theme-color" content="#fffdf8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="CineFlow" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta property="og:title" content="CineFlow · Allu Cinemas" />
+    <meta property="og:description" content="Interval food, ordered from your seat." />
+    <meta property="og:image" content="/icon-512.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Pre-paint theme guess (ThemeController corrects it after mount): avoids an ivory flash mid-show.
+      try {
+        var st = (JSON.parse(localStorage.getItem("cineflow:house-lights") || "null") || {}).state;
+        if (st) {
+          var t = "lobby";
+          if (st.themePreference === "auditorium") t = "auditorium";
+          else if (st.themePreference === "auto" && st.sessionAnchor) {
+            var m = (Date.now() + (st.clockOffsetMs || 0) - st.sessionAnchor) / 60000;
+            if (m >= 0 && m < 150) t = "auditorium";
+          }
+          document.documentElement.dataset.theme = t;
+          if (t === "auditorium") document.querySelector('meta[name="theme-color"]').setAttribute("content", "#03143a");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
+    <noscript>CineFlow needs JavaScript to take your order.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,0 +1,20 @@
+{
+  "name": "CineFlow · Allu Cinemas",
+  "short_name": "CineFlow",
+  "description": "Order interval food from your seat at Allu Cinemas. Skip the queue; we'll buzz you when it's ready.",
+  "id": "/",
+  "start_url": "/home",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#03143a",
+  "theme_color": "#03143a",
+  "lang": "en-IN",
+  "categories": ["food", "entertainment"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

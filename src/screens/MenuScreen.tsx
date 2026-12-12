@@ -1,183 +1,226 @@
-import { useMemo, useState } from "react";
-import { Clock, Plus, QrCode, Search, ShoppingCart } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ContextCard } from "../components/shell/ContextCard";
-import { Logo } from "../components/shell/Logo";
-import { Button } from "../components/ui/Button";
-import { Chip } from "../components/ui/Chip";
-import { IconButton } from "../components/ui/IconButton";
-import { ProductVisual } from "../components/ui/ProductVisual";
-import { categories, products } from "../data/products";
-import { cartItemCount, cartMaxPrepTime, formatCurrency } from "../lib/pricing";
-import { useAppStore } from "../store/useAppStore";
+import { Heart, Search, SearchX } from "lucide-react";
+import type { Product, ProductCategory } from "@/types";
+import { CATEGORIES, FEATURED_PRODUCT_ID, getProduct, productsIn } from "@/data/products";
+import { fakeFetch } from "@/lib/fakeFetch";
+import { pluralise } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { useAppStore } from "@/store";
+import { Screen } from "@/components/ui/Screen";
+import { NavBar } from "@/components/ui/NavBar";
+import { IconButton } from "@/components/ui/IconButton";
+import { ProductCard } from "@/components/ui/ProductCard";
+import { Chip } from "@/components/ui/Chip";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { MenuContext } from "@/features/menu/MenuContext";
+import { CategoryTabs } from "@/features/menu/CategoryTabs";
+import { sectionDomId } from "@/features/menu/section-id";
+import { FeaturedCard } from "@/features/menu/FeaturedCard";
+import { MenuSkeleton } from "@/features/menu/MenuSkeleton";
+import { CATEGORY_META, FILTER_CHIPS, describeFilters, matchesFilters, type MenuFilter } from "@/features/menu/filters";
+import { useNotifyMe } from "@/features/menu/notify";
+import { DIM_PHOTOS_IN_DARK } from "@/features/menu/section-id";
+import { GroupOrderRow } from "@/features/menu/GroupOrderRow";
 
-type CategoryFilter = (typeof categories)[number] | "All";
+/** The menu "loads" once per app session; coming back to the tab is instant. */
+let menuLoaded = false;
+
+/**
+ * Filters survive tab switches for the rest of the app session. They start from the
+ * saved Veg-only preference, and re-seed if that preference changes on the You screen.
+ */
+let sessionFilters: { filters: ReadonlySet<MenuFilter>; vegPref: boolean } | null = null;
+function initialFilters(vegPref: boolean): ReadonlySet<MenuFilter> {
+  if (sessionFilters && sessionFilters.vegPref === vegPref) return sessionFilters.filters;
+  return new Set<MenuFilter>(vegPref ? ["veg"] : []);
+}
+
+interface MenuSection {
+  id: ProductCategory;
+  label: string;
+  items: Product[];
+}
 
 export function MenuScreen() {
   const navigate = useNavigate();
-  const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
-  const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  const cart = useAppStore((s) => s.cart);
-  const addToCart = useAppStore((s) => s.addToCart);
-  const pushToast = useAppStore((s) => s.pushToast);
-
-  const filteredProducts = useMemo(() => {
-    let list = products;
-    if (activeCategory === "Premium Picks") {
-      list = list.filter((p) => p.price >= 250);
-    } else if (activeCategory === "Quick Pickup") {
-      list = list.filter((p) => p.preparationMinutes <= 4);
-    } else if (activeCategory !== "All") {
-      list = list.filter((p) => p.category === activeCategory);
-    }
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      list = list.filter((p) => p.name.toLowerCase().includes(q));
-    }
-    return list;
-  }, [activeCategory, query]);
-
-  function quickAdd(productId: string) {
-    const product = products.find((p) => p.id === productId);
-    if (!product || !product.available) return;
-    const size = product.sizes?.[0];
-    addToCart({
-      productId: product.id,
-      name: product.name,
-      icon: product.icon,
-      image: product.image,
-      unitPrice: size ? size.price : product.price,
-      quantity: 1,
-      size: size?.name,
-      flavour: product.flavours?.[0],
-      estimatedPreparationMinutes: product.preparationMinutes,
+  const favourites = useAppStore((s) => s.favourites);
+  const [loading, setLoading] = useState(!menuLoaded);
+  const vegPref = useAppStore((s) => s.preferences?.vegOnly ?? false);
+  const [filters, setFilterState] = useState<ReadonlySet<MenuFilter>>(() => initialFilters(vegPref));
+  const setFilters = (update: (prev: ReadonlySet<MenuFilter>) => ReadonlySet<MenuFilter>) =>
+    setFilterState((prev) => {
+      const next = update(prev);
+      sessionFilters = { filters: next, vegPref };
+      return next;
     });
-    pushToast("Added to cart", "success");
-  }
+  const notify = useNotifyMe();
 
-  const itemCount = cartItemCount(cart);
+  useEffect(() => {
+    if (menuLoaded) return;
+    let alive = true;
+    fakeFetch(700).then(() => {
+      menuLoaded = true;
+      if (alive) setLoading(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const toggleFilter = (f: MenuFilter) =>
+    setFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(f)) next.delete(f);
+      else next.add(f);
+      return next;
+    });
+  const clearFilters = () => setFilters(() => new Set());
+
+  const filtering = filters.size > 0;
+  const featured = getProduct(FEATURED_PRODUCT_ID);
+  // Veg-only keeps the (veg) featured combo; time, price and favourites filters hide it.
+  const showFeatured = !!featured && matchesFilters(featured, filters, favourites) && !filters.has("saved");
+
+  const sections = useMemo<MenuSection[]>(
+    () =>
+      CATEGORIES.map((c) => ({
+        ...c,
+        items: productsIn(c.id).filter((p) => matchesFilters(p, filters, favourites) && !(showFeatured && p.id === FEATURED_PRODUCT_ID)),
+      })).filter((s) => s.items.length > 0),
+    [filters, favourites, showFeatured],
+  );
+  const tabs = useMemo(() => sections.map(({ id, label }) => ({ id, label })), [sections]);
+  const matchCount = sections.reduce((n, s) => n + s.items.length, 0);
+  const savedOnly = filters.has("saved");
 
   return (
-    <div className="pb-8">
-      <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),20px)]">
-        <IconButton aria-label="Search menu" onClick={() => setSearchOpen((v) => !v)}>
-          <Search className="size-4" />
-        </IconButton>
-        <Logo size="sm" />
-        <div className="flex gap-2">
-          <IconButton aria-label="Scan QR" onClick={() => pushToast("QR scanning is decorative in this prototype")}>
-            <QrCode className="size-4" />
-          </IconButton>
-          <IconButton aria-label="View cart" badge={itemCount} onClick={() => navigate("/cart")}>
-            <ShoppingCart className="size-4" />
-          </IconButton>
+    <Screen>
+      <NavBar
+        title="Menu"
+        variant="large"
+        className="border-transparent!"
+        subtitle={<MenuContext />}
+        trailing={
+          <>
+            <IconButton
+              icon={Heart}
+              label="Show favourites only"
+              pressed={savedOnly}
+              filled={savedOnly}
+              iconClassName={savedOnly ? "text-danger" : undefined}
+              onClick={() => toggleFilter("saved")}
+            />
+            <IconButton icon={Search} label="Search the menu" onClick={() => navigate("/search")} />
+          </>
+        }
+      />
+
+      {!loading && sections.length > 0 && <CategoryTabs items={tabs} />}
+
+      <div className={cn("px-5 pt-4", DIM_PHOTOS_IN_DARK)}>
+        <div role="group" aria-label="Filters" className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1">
+          {savedOnly && (
+            <Chip variant="filter" selected onClick={() => toggleFilter("saved")}>
+              Favourites
+            </Chip>
+          )}
+          {FILTER_CHIPS.map((f) => (
+            <Chip key={f.id} variant="filter" icon={f.icon} selected={filters.has(f.id)} onClick={() => toggleFilter(f.id)}>
+              {f.label}
+            </Chip>
+          ))}
         </div>
-      </div>
 
-      <div className="px-5 pt-4">
-        <h1 className="font-display text-[24px] font-bold text-ink">Allu Cinemas Menu</h1>
-        <p className="text-[13px] text-text-secondary">Order ahead and pick up faster</p>
-      </div>
-
-      {searchOpen && (
-        <div className="px-5 pt-3">
-          <input
-            autoFocus
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search the menu"
-            className="w-full rounded-input border border-border bg-surface px-4 py-3 text-[14px] text-ink outline-none focus-visible:border-gold-500"
-          />
-        </div>
-      )}
-
-      <div className="px-5 pt-4">
-        <ContextCard />
-      </div>
-
-      <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-5">
-        <Chip active={activeCategory === "All"} onClick={() => setActiveCategory("All")}>
-          All
-        </Chip>
-        {categories.map((category) => (
-          <Chip
-            key={category}
-            active={activeCategory === category}
-            onClick={() => setActiveCategory(category)}
-          >
-            {category}
-          </Chip>
-        ))}
-      </div>
-
-      <div className="px-5 pt-5">
-        <h2 className="text-[15px] font-bold text-ink">Recommended for your show</h2>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 px-5 pt-3">
-        {filteredProducts.map((product) => (
-          <div key={product.id} className="rounded-card bg-surface p-3 shadow-[var(--shadow-sm)]">
-            <button
-              type="button"
-              onClick={() => navigate(`/product/${product.id}`)}
-              className="block w-full text-left"
-            >
-              <ProductVisual
-                image={product.image}
-                icon={product.icon}
-                className="mb-2 h-20 w-full rounded-xl"
-                iconClassName="size-8 text-gold-300"
-              />
-              <p className="truncate text-[13px] font-bold text-ink">{product.name}</p>
-              <p className="line-clamp-2 text-[11px] text-text-secondary">{product.description}</p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-text-tertiary">
-                <Clock className="size-3" /> Ready in {product.preparationMinutes} mins
-              </p>
-            </button>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-[14px] font-bold text-ink">{formatCurrency(product.price)}</span>
-              {product.available ? (
-                <button
-                  type="button"
-                  onClick={() => quickAdd(product.id)}
-                  aria-label={`Add ${product.name} to cart`}
-                  className="flex items-center gap-1 rounded-chip border border-navy-900 px-3 py-1.5 text-[12px] font-semibold text-navy-900 active:scale-95"
-                >
-                  <Plus className="size-3.5" /> Add
-                </button>
-              ) : (
-                <span className="rounded-chip bg-disabled/30 px-3 py-1.5 text-[11px] font-semibold text-text-tertiary">
-                  Unavailable
-                </span>
+        <p aria-live="polite" className={filtering ? "mt-3 flex items-center gap-1 text-label text-fg-2" : "sr-only"}>
+          {filtering && !loading && (
+            <>
+              <span>
+                {pluralise(matchCount, "item")} {matchCount === 1 ? "matches" : "match"}
+              </span>
+              {matchCount > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <button type="button" onClick={clearFilters} className="relative h-8 px-1 text-label text-fg underline-offset-4 before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] active:underline">
+                    Clear
+                  </button>
+                </>
               )}
-            </div>
-          </div>
-        ))}
-        {filteredProducts.length === 0 && (
-          <p className="col-span-2 py-10 text-center text-[13px] text-text-secondary">
-            No items match your search.
-          </p>
-        )}
-      </div>
+            </>
+          )}
+        </p>
 
-      {cart.length > 0 && (
-        <div className="sticky bottom-0 mt-4 px-5 pb-4">
-          <div className="gradient-navy flex items-center justify-between rounded-card p-4 shadow-[var(--shadow-md)]">
-            <div>
-              <p className="text-[14px] font-bold text-ivory-50">
-                {itemCount} {itemCount === 1 ? "item" : "items"} · {formatCurrency(cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0))}
-              </p>
-              <p className="text-[11px] text-ivory-50/70">Ready in approx. {cartMaxPrepTime(cart)} mins</p>
+        <div className="mt-5">
+          {loading ? (
+            <MenuSkeleton />
+          ) : sections.length === 0 ? (
+            savedOnly && filters.size === 1 ? (
+              <EmptyState
+                icon={Heart}
+                title="No favourites yet"
+                body="Tap the heart on anything you love and it will wait for you here."
+                action={{ label: "Show the full menu", onClick: clearFilters }}
+              />
+            ) : (
+              <EmptyState
+                icon={SearchX}
+                title="Nothing matches"
+                body={`Nothing on tonight's menu is ${describeFilters(filters)}.`}
+                action={{ label: "Clear filters", onClick: clearFilters }}
+              />
+            )
+          ) : (
+            <div className="space-y-8">
+              {showFeatured && featured && (
+                <div className="space-y-3">
+                  <FeaturedCard product={featured} />
+                  <GroupOrderRow />
+                </div>
+              )}
+              {sections.map((s) => (
+                <section key={s.id} id={sectionDomId(s.id)} aria-labelledby={`${sectionDomId(s.id)}-h`} className="scroll-mt-28">
+                  <div className="mb-3">
+                    <h2 id={`${sectionDomId(s.id)}-h`} data-section-heading tabIndex={-1} className="text-title-3 text-fg focus:outline-none">
+                      {s.label}
+                    </h2>
+                    <p className="mt-0.5 text-caption text-fg-2">{CATEGORY_META[s.id].subtitle}</p>
+                  </div>
+                  {CATEGORY_META[s.id].layout === "grid" ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      {s.items.map((p, i) => {
+                        // An odd one out at the end spans the row as a wide card instead of leaving a hole.
+                        const lone = s.items.length % 2 === 1 && i === s.items.length - 1;
+                        return (
+                          <ProductCard
+                            key={p.id}
+                            product={p}
+                            variant={lone ? "wide" : "grid"}
+                            className={lone ? "col-span-2" : undefined}
+                            onNotify={() => notify.toggle(p)}
+                            notifying={notify.isNotifying(p.id)}
+                          />
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-hairline rounded-md border border-hairline bg-surface px-4">
+                      {s.items.map((p) => (
+                        <ProductCard
+                          key={p.id}
+                          product={p}
+                          variant="row"
+                          onNotify={() => notify.toggle(p)}
+                          notifying={notify.isNotifying(p.id)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))}
             </div>
-            <Button variant="gold" fullWidth={false} className="px-5" onClick={() => navigate("/cart")}>
-              View Cart
-            </Button>
-          </div>
+          )}
         </div>
-      )}
-    </div>
+      </div>
+    </Screen>
   );
 }
